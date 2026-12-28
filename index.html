@@ -1,0 +1,1373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tutoring Schedule Booking — Teacher: Mark Juviel</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --text-muted: #64748b;
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --avail-bg: #ecfdf5;
+    --avail-border: #6ee7b7;
+    --avail-text: #065f46;
+    --sel-bg: #eff6ff;
+    --sel-border: #3b82f6;
+    --sel-text: #1e40af;
+    --taken-bg: #fef2f2;
+    --taken-border: #fca5a5;
+    --taken-text: #991b1b;
+    --conf-bg: #f5f3ff;
+    --conf-border: #c4b5fd;
+    --conf-text: #5b21b6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+  .container { max-width: 1280px; margin: 0 auto; }
+
+  /* Header Card */
+  .header-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 20px; margin-bottom: 20px; display: flex; flex-wrap: wrap;
+    justify-content: space-between; align-items: center; gap: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .teacher-profile { display: flex; align-items: center; gap: 16px; }
+  .avatar {
+    width: 64px; height: 64px; border-radius: 50%; background: var(--primary);
+    color: white; font-weight: 700; font-size: 22px; display: flex;
+    align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0;
+  }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .teacher-info h1 { font-size: 20px; font-weight: 700; }
+  .teacher-info p { font-size: 13px; color: var(--text-muted); }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btn {
+    padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text); font-size: 13px; font-weight: 500;
+    cursor: pointer; transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { background: #f1f5f9; }
+  .btn-primary { background: var(--primary); color: white; border-color: var(--primary); }
+  .btn-primary:hover { background: var(--primary-hover); }
+
+  /* Controls Bar */
+  .controls-bar {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px 20px; margin-bottom: 20px; display: flex; flex-wrap: wrap;
+    justify-content: space-between; align-items: center; gap: 16px;
+  }
+  .tz-group { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .tz-group label { font-size: 13px; font-weight: 600; }
+  select, input[type="text"], input[type="date"] {
+    padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border);
+    font-size: 13px; background: var(--surface); color: var(--text);
+  }
+  .tz-note { font-size: 12px; color: var(--text-muted); }
+
+  .week-nav { display: flex; align-items: center; gap: 8px; }
+  .week-label { font-weight: 600; font-size: 14px; min-width: 170px; text-align: center; }
+
+  /* Legend */
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; font-size: 13px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 12px; border-radius: 3px; border: 1px solid transparent; }
+  .dot.avail { background: var(--avail-bg); border-color: var(--avail-border); }
+  .dot.sel { background: var(--sel-bg); border-color: var(--sel-border); }
+  .dot.taken { background: var(--taken-bg); border-color: var(--taken-border); }
+  .dot.conf { background: var(--conf-bg); border-color: var(--conf-border); }
+
+  /* Main Layout */
+  .main-grid { display: grid; grid-template-columns: 1fr 380px; gap: 20px; align-items: start; }
+  @media (max-width: 1024px) { .main-grid { grid-template-columns: 1fr; } }
+
+  /* Calendar Table */
+  .calendar-wrap {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    overflow-x: auto; box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  table { width: 100%; border-collapse: collapse; min-width: 780px; }
+  th, td { border: 1px solid var(--border); text-align: center; vertical-align: middle; }
+  th { background: #f8fafc; padding: 10px 6px; font-size: 13px; font-weight: 600; }
+  th .day-date { display: block; font-size: 11px; font-weight: 400; color: var(--text-muted); margin-top: 2px; }
+  td.time-col {
+    background: #f8fafc; font-size: 12px; font-weight: 600; color: var(--text-muted);
+    padding: 8px 10px; width: 95px; white-space: nowrap;
+  }
+  td.slot-cell { padding: 4px; height: 50px; position: relative; }
+
+  .slot-box {
+    width: 100%; height: 100%; min-height: 40px; border-radius: 6px; padding: 4px 16px 4px 6px;
+    font-size: 12px; font-weight: 600; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; cursor: pointer;
+    border: 1px solid transparent; transition: all 0.12s; position: relative;
+  }
+  .slot-box.available {
+    background: var(--avail-bg); border-color: var(--avail-border); color: var(--avail-text);
+    padding: 4px 6px;
+  }
+  .slot-box.available:hover { filter: brightness(0.96); }
+  .slot-box.selected {
+    background: var(--sel-bg); border-color: var(--sel-border); color: var(--sel-text);
+    padding: 4px 6px;
+  }
+  .slot-box.taken {
+    background: var(--taken-bg); border-color: var(--taken-border); color: var(--taken-text); cursor: not-allowed;
+    padding: 4px 6px;
+  }
+  .slot-box.confirmed {
+    background: var(--conf-bg); border-color: var(--conf-border); color: var(--conf-text); cursor: default;
+  }
+  .slot-title {
+    font-size: 12px; line-height: 1.2; max-width: 100%;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  /* 3-dots menu only on confirmed bookings */
+  .slot-menu-btn {
+    position: absolute; top: 2px; right: 3px; background: transparent; border: none;
+    font-size: 14px; line-height: 1; cursor: pointer; color: inherit; padding: 2px 4px;
+    border-radius: 4px; opacity: 0.8;
+  }
+  .slot-menu-btn:hover { opacity: 1; background: rgba(0,0,0,0.08); }
+  .slot-dropdown {
+    position: absolute; top: 22px; right: 2px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.14);
+    z-index: 50; min-width: 165px; text-align: left; overflow: hidden; display: none;
+  }
+  .slot-dropdown.open { display: block; }
+  .slot-dropdown button {
+    display: block; width: 100%; padding: 8px 11px; border: none; background: none;
+    text-align: left; font-size: 12px; color: var(--text); cursor: pointer;
+    border-bottom: 1px solid #f1f5f9;
+  }
+  .slot-dropdown button:last-child { border-bottom: none; color: #b45309; font-weight: 500; }
+  .slot-dropdown button:hover { background: #f1f5f9; }
+
+  /* Booking Panel */
+  .booking-panel {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .booking-panel h2 { font-size: 17px; margin-bottom: 4px; }
+  .booking-panel .subtitle { font-size: 12px; color: var(--text-muted); margin-bottom: 16px; }
+  .step { margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+  .step:last-of-type { border-bottom: none; }
+  .step-title { font-size: 13px; font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+  .step-badge {
+    background: var(--primary); color: white; width: 20px; height: 20px; border-radius: 50%;
+    font-size: 11px; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .form-group { margin-bottom: 10px; }
+  .form-group label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+  .form-group input, .form-group select { width: 100%; }
+
+  .length-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .goals-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+  .goal-chip {
+    font-size: 11.5px; padding: 5px 9px; border-radius: 999px; border: 1px solid var(--border);
+    background: #f8fafc; cursor: pointer; user-select: none;
+  }
+  .goal-chip.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+  .custom-goal-wrap { margin-top: 10px; }
+  .custom-goal-row { display: flex; gap: 6px; margin-top: 6px; }
+  .custom-goal-row input { flex: 1; }
+  .custom-goal-row .btn { padding: 7px 10px; font-size: 12px; }
+  .custom-goals-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .custom-goal-tag {
+    font-size: 11.5px; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe;
+    padding: 3px 8px; border-radius: 999px; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .custom-goal-tag button {
+    background: none; border: none; color: #1e40af; font-weight: 700; cursor: pointer; font-size: 13px; line-height: 1;
+  }
+
+  .selected-list { list-style: none; font-size: 12.5px; max-height: 160px; overflow-y: auto; }
+  .selected-list li {
+    padding: 6px 8px; background: var(--sel-bg); border: 1px solid var(--sel-border);
+    border-radius: 6px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .remove-slot { background: none; border: none; color: #dc2626; cursor: pointer; font-weight: 700; }
+
+  .panel-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .panel-actions .btn { justify-content: center; width: 100%; padding: 10px; }
+
+
+  .admin-only { display: none !important; }
+  body.teacher-admin .admin-only { display: inline-flex !important; }
+  body.teacher-admin .admin-toolbar { display: flex !important; }
+  .teacher-login {
+    position: fixed; right: 18px; bottom: 18px; z-index: 80;
+    border: 1px solid #cbd5e1; background: #fff; color: #475569;
+    border-radius: 999px; padding: 8px 13px; font-size: 12px;
+    box-shadow: 0 3px 12px rgba(15,23,42,.12); cursor: pointer;
+  }
+  .teacher-login:hover { background: #f8fafc; color: #0f172a; }
+  .admin-toolbar { display: none; flex-wrap: wrap; gap: 8px; }
+  /* Modals */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(15,23,42,0.45); display: none;
+    align-items: center; justify-content: center; z-index: 100; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--surface); border-radius: 12px; max-width: 520px; width: 100%;
+    padding: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+  }
+  .modal h3 { font-size: 16px; margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  .modal-body { max-height: 360px; overflow-y: auto; margin-bottom: 16px; font-size: 13px; }
+  .modal-footer { display: flex; justify-content: flex-end; gap: 8px; }
+
+  .detail-row {
+    display: flex; flex-direction: column; padding: 8px 0; border-bottom: 1px solid #f1f5f9;
+  }
+  .detail-row:last-child { border-bottom: none; }
+  .detail-label { font-size: 11.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.03em; }
+  .detail-value { font-size: 14px; font-weight: 500; color: var(--text); margin-top: 2px; }
+  .goal-pill-readonly {
+    display: inline-block; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe;
+    padding: 2px 8px; border-radius: 999px; font-size: 12px; margin: 2px 4px 2px 0;
+  }
+
+  @media print {
+    body { background: white; padding: 0; }
+    .toolbar, .controls-bar, .booking-panel, .slot-menu-btn, .slot-dropdown { display: none !important; }
+    .main-grid { grid-template-columns: 1fr; }
+    .calendar-wrap { border: none; box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <!-- Header -->
+  <div class="header-card">
+    <div class="teacher-profile">
+      <div class="avatar" id="teacherAvatar">MJ</div>
+      <div class="teacher-info">
+        <h1>Teacher: Mark Juviel</h1>
+        <p>Select your preferred Available time slots on the calendar. Locked Taken slots cannot be selected.</p>
+      </div>
+    </div>
+    <div class="toolbar">
+      <input type="file" id="photoInput" accept="image/*" style="display:none">
+      <button class="btn admin-only" onclick="document.getElementById('photoInput').click()">Change Photo</button>
+      <button class="btn admin-only" onclick="resetDefault()">Reset Default</button>
+      <button class="btn" onclick="window.print()">Print / Save PDF</button>
+      <button class="btn" onclick="downloadHTML()">Download Printable HTML</button>
+      <div class="admin-toolbar">
+        <button class="btn" onclick="downloadCSV()">Download CSV</button>
+        <button class="btn" onclick="openManageModal()">Manage Taken Slots</button>
+        <button class="btn btn-primary" onclick="saveChanges()">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Timezone & Week Controls -->
+  <div class="controls-bar">
+    <div class="tz-group">
+      <label for="tzSelect">Timezone:</label>
+      <select id="tzSelect" onchange="changeTimezone()">
+        <option value="Asia/Manila">Asia/Manila (UTC+8)</option>
+        <option value="America/New_York">Eastern Time — New York (ET)</option>
+        <option value="America/Chicago">Central Time — Chicago (CT)</option>
+        <option value="America/Denver">Mountain Time — Denver (MT)</option>
+        <option value="America/Los_Angeles">Pacific Time — Los Angeles (PT)</option>
+        <option value="Europe/London">London (GMT/BST)</option>
+        <option value="Asia/Shanghai">Beijing / Shanghai (UTC+8)</option>
+        <option value="Asia/Tokyo">Tokyo (UTC+9)</option>
+        <option value="Australia/Sydney">Sydney (AEST/AEDT)</option>
+      </select>
+      <span class="tz-note" id="tzStatusText">Viewing in Asia/Manila (UTC+8) — base schedule stored in Asia/Manila (UTC+8)</span>
+    </div>
+    <div class="week-nav">
+      <button class="btn" onclick="shiftWeek(-7)">Previous Week</button>
+      <span class="week-label" id="weekLabel">Dec 27, 2026 – Jan 2, 2027</span>
+      <button class="btn" onclick="shiftWeek(7)">Next Week</button>
+      <button class="btn" onclick="goToday()">Today</button>
+    </div>
+  </div>
+
+  <!-- Legend -->
+  <div class="legend">
+    <div class="legend-item"><span class="dot avail"></span> Available</div>
+    <div class="legend-item"><span class="dot sel"></span> Selected</div>
+    <div class="legend-item"><span class="dot taken"></span> Taken (Locked)</div>
+    <div class="legend-item"><span class="dot conf"></span> Confirmed Booking (Student Name)</div>
+  </div>
+
+  <!-- Main Grid -->
+  <div class="main-grid">
+    <!-- Calendar -->
+    <div class="calendar-wrap">
+      <table id="scheduleTable">
+        <thead>
+          <tr id="calendarHeader"></tr>
+        </thead>
+        <tbody id="calendarBody"></tbody>
+      </table>
+    </div>
+
+    <!-- Session Booking Form -->
+    <div class="booking-panel">
+      <h2>Session Booking</h2>
+      <p class="subtitle">Complete the steps below to confirm your preferred schedule.</p>
+
+      <div class="step">
+        <div class="step-title"><span class="step-badge">1</span> Student Information</div>
+        <div class="form-group">
+          <label for="studentName">Student's Name *</label>
+          <input type="text" id="studentName" placeholder="Enter student's full name">
+        </div>
+        <div class="form-group">
+          <label for="gradeLevel">Grade Level *</label>
+          <select id="gradeLevel">
+            <option value="">-- Select Grade Level --</option>
+            <option>Pre-K</option><option>Kindergarten</option>
+            <option>Grade 1</option><option>Grade 2</option><option>Grade 3</option>
+            <option>Grade 4</option><option>Grade 5</option><option>Grade 6</option>
+            <option>Grade 7</option><option>Grade 8</option>
+            <option>Grade 9 (Freshman)</option><option>Grade 10 (Sophomore)</option>
+            <option>Grade 11 (Junior)</option><option>Grade 12 (Senior)</option>
+            <option>College / Undergraduate</option><option>Graduate / Adult Learner</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-title"><span class="step-badge">2</span> Subject &amp; Standardized Exam</div>
+        <div class="form-group">
+          <label for="academicSubject">Academic Subject (U.S. Curriculum)</label>
+          <select id="academicSubject" onchange="toggleCustomSubject()">
+            <option value="">-- Select Academic Subject --</option>
+            <optgroup label="Mathematics (Elementary, Middle & High School)">
+              <option>Common Core Elementary Math (K–5)</option>
+              <option>Middle School Math (Grades 6–8)</option>
+              <option>Pre-Algebra</option>
+              <option>Algebra 1</option>
+              <option>Geometry</option>
+              <option>Algebra 2</option>
+              <option>Integrated Math I / II / III</option>
+              <option>Trigonometry</option>
+              <option>Pre-Calculus</option>
+              <option>AP Precalculus</option>
+              <option>Calculus (Honors / Regular)</option>
+              <option>AP Calculus AB</option>
+              <option>AP Calculus BC</option>
+              <option>Multivariable Calculus</option>
+              <option>Linear Algebra</option>
+              <option>Differential Equations</option>
+              <option>Statistics &amp; Probability</option>
+              <option>AP Statistics</option>
+              <option>Discrete Mathematics</option>
+              <option>Business Math &amp; Financial Literacy</option>
+            </optgroup>
+            <optgroup label="English Language Arts & Reading">
+              <option>Phonics &amp; Early Literacy (K–2)</option>
+              <option>Elementary Reading &amp; Writing (Grades 3–5)</option>
+              <option>Middle School English Language Arts (Grades 6–8)</option>
+              <option>High School English 9 / 10 / 11 / 12</option>
+              <option>American Literature</option>
+              <option>British &amp; World Literature</option>
+              <option>Reading Comprehension &amp; Vocabulary</option>
+              <option>English Grammar, Syntax &amp; Mechanics</option>
+              <option>Essay, Creative &amp; Research Writing</option>
+              <option>College Admissions Essay Coaching</option>
+              <option>AP English Language and Composition</option>
+              <option>AP English Literature and Composition</option>
+              <option>Public Speaking &amp; Debate</option>
+              <option>ESL / ELL (English as a Second Language)</option>
+            </optgroup>
+            <optgroup label="Science">
+              <option>Elementary &amp; Middle School General Science</option>
+              <option>Earth &amp; Space Science</option>
+              <option>Physical Science</option>
+              <option>Biology (Regular / Honors)</option>
+              <option>AP Biology</option>
+              <option>Chemistry (Regular / Honors)</option>
+              <option>AP Chemistry</option>
+              <option>Organic Chemistry</option>
+              <option>Physics (Regular / Honors)</option>
+              <option>AP Physics 1: Algebra-Based</option>
+              <option>AP Physics 2: Algebra-Based</option>
+              <option>AP Physics C: Mechanics</option>
+              <option>AP Physics C: Electricity and Magnetism</option>
+              <option>Environmental Science</option>
+              <option>AP Environmental Science</option>
+              <option>Human Anatomy &amp; Physiology</option>
+              <option>Astronomy &amp; Forensic Science</option>
+            </optgroup>
+            <optgroup label="Social Studies, History & Economics">
+              <option>Elementary &amp; Middle School Social Studies</option>
+              <option>U.S. History (Regular / Honors)</option>
+              <option>AP United States History (APUSH)</option>
+              <option>World History (Regular / Honors)</option>
+              <option>AP World History: Modern</option>
+              <option>AP European History</option>
+              <option>U.S. Government &amp; Civics</option>
+              <option>AP U.S. Government and Politics</option>
+              <option>AP Comparative Government and Politics</option>
+              <option>Economics (General)</option>
+              <option>AP Microeconomics</option>
+              <option>AP Macroeconomics</option>
+              <option>AP Human Geography</option>
+              <option>Psychology (Regular / Honors)</option>
+              <option>AP Psychology</option>
+              <option>Sociology &amp; Philosophy</option>
+            </optgroup>
+            <optgroup label="Computer Science, Engineering & Technology">
+              <option>Computer Science Principles</option>
+              <option>AP Computer Science Principles (AP CSP)</option>
+              <option>AP Computer Science A (Java)</option>
+              <option>Python Programming</option>
+              <option>JavaScript &amp; Web Development (HTML/CSS/JS)</option>
+              <option>C / C++ / C# Programming</option>
+              <option>Data Structures &amp; Algorithms</option>
+              <option>Robotics &amp; Engineering Foundations</option>
+              <option>CAD &amp; Electrical / Mechanical Engineering Basics</option>
+            </optgroup>
+            <optgroup label="World Languages">
+              <option>Spanish (I, II, III, IV)</option>
+              <option>AP Spanish Language and Culture</option>
+              <option>AP Spanish Literature and Culture</option>
+              <option>French (I, II, III, IV) &amp; AP French</option>
+              <option>German (I–IV) &amp; AP German</option>
+              <option>Mandarin Chinese (I–IV) &amp; AP Chinese</option>
+              <option>Japanese (I–IV) &amp; AP Japanese</option>
+              <option>Latin (I–IV) &amp; AP Latin</option>
+              <option>American Sign Language (ASL)</option>
+            </optgroup>
+            <optgroup label="Arts, AP Capstone & Study Skills">
+              <option>AP Art History</option>
+              <option>AP Music Theory</option>
+              <option>AP Seminar (AP Capstone)</option>
+              <option>AP Research (AP Capstone)</option>
+              <option>Study Skills, Executive Functioning &amp; Homework Help</option>
+              <option value="Other / Custom Subject">Other / Custom Subject</option>
+            </optgroup>
+          </select>
+        </div>
+        <div class="form-group" id="customSubjectWrap" style="display:none;">
+          <label for="customSubjectInput">Specify Custom Subject</label>
+          <input type="text" id="customSubjectInput" placeholder="Type your subject here...">
+        </div>
+
+        <div class="form-group">
+          <label for="stdExam">Standardized Exam (U.S. & Admissions)</label>
+          <select id="stdExam" onchange="toggleCustomExam()">
+            <option value="">-- Select Standardized Exam --</option>
+            <optgroup label="College Admissions (SAT, ACT & PSAT)">
+              <option>Digital SAT — Full Prep</option>
+              <option>Digital SAT — Math</option>
+              <option>Digital SAT — Reading &amp; Writing</option>
+              <option>ACT — Full Prep</option>
+              <option>ACT — Math</option>
+              <option>ACT — English</option>
+              <option>ACT — Reading</option>
+              <option>ACT — Science</option>
+              <option>ACT — Writing (Essay)</option>
+              <option>PSAT / NMSQT</option>
+              <option>PSAT 10</option>
+              <option>PSAT 8/9</option>
+              <option>PreACT / PreACT 8/9</option>
+              <option>CLT (Classic Learning Test)</option>
+              <option>TSIA2 (Texas Success Initiative Assessment)</option>
+              <option>ACCUPLACER (College Placement)</option>
+            </optgroup>
+            <optgroup label="K–12 Private School & Gifted Admissions">
+              <option>ISEE — Primary Level (Grades 2–4)</option>
+              <option>ISEE — Lower Level (Grades 5–6)</option>
+              <option>ISEE — Middle Level (Grades 7–8)</option>
+              <option>ISEE — Upper Level (Grades 9–12)</option>
+              <option>SSAT — Elementary Level (Grades 3–4)</option>
+              <option>SSAT — Middle Level (Grades 5–7)</option>
+              <option>SSAT — Upper Level (Grades 8–11)</option>
+              <option>HSPT (High School Placement Test)</option>
+              <option>TACHS (Test for Admission into Catholic High Schools)</option>
+              <option>SHSAT (NYC Specialized High Schools Admissions Test)</option>
+              <option>COOP (Cooperative Admissions Examination)</option>
+              <option>CogAT (Cognitive Abilities Test)</option>
+              <option>OLSAT (Otis-Lennon School Ability Test)</option>
+              <option>NNAT (Naglieri Nonverbal Ability Test)</option>
+              <option>ERB CTP (Comprehensive Testing Program)</option>
+              <option>MAP Growth (NWEA)</option>
+              <option>SBAC (Smarter Balanced) / PARCC / State Assessments</option>
+              <option>STAAR (Texas) / Regents Exams (NY) / MCAS (MA) / FSA-FAST (FL)</option>
+            </optgroup>
+            <optgroup label="AP & IB Subject Exams">
+              <option>AP Exams (General / Multi-Subject Prep)</option>
+              <option>IB Diploma Programme (SL / HL Exams)</option>
+              <option>CLEP (College-Level Examination Program)</option>
+            </optgroup>
+            <optgroup label="High School Equivalency & Military">
+              <option>GED — Full Prep (All 4 Subjects)</option>
+              <option>GED — Mathematical Reasoning</option>
+              <option>GED — Reasoning Through Language Arts</option>
+              <option>GED — Science &amp; Social Studies</option>
+              <option>HiSET (High School Equivalency Test)</option>
+              <option>TASC (Test Assessing Secondary Completion)</option>
+              <option>ASVAB (Armed Services Vocational Aptitude Battery)</option>
+              <option>AFOQT (Air Force Officer Qualifying Test)</option>
+              <option>ASTB-E (Aviation Selection Test Battery)</option>
+            </optgroup>
+            <optgroup label="Graduate, Law, Medical & Business School">
+              <option>GRE General Test (Verbal, Quant &amp; Analytical Writing)</option>
+              <option>GRE Subject Tests (Math, Physics, Psychology)</option>
+              <option>GMAT Focus Edition</option>
+              <option>Executive Assessment (EA)</option>
+              <option>LSAT (Law School Admission Test)</option>
+              <option>MCAT (Medical College Admission Test)</option>
+              <option>DAT (Dental Admission Test)</option>
+              <option>OAT (Optometry Admission Test)</option>
+              <option>PCAT (Pharmacy College Admission Test)</option>
+              <option>MAT (Miller Analogies Test)</option>
+            </optgroup>
+            <optgroup label="English Proficiency & Professional Licensing">
+              <option>TOEFL iBT / TOEFL Essentials</option>
+              <option>IELTS Academic / General Training</option>
+              <option>Duolingo English Test (DET)</option>
+              <option>PTE Academic (Pearson Test of English)</option>
+              <option>Praxis Core / Praxis Subject Assessments (Teacher Licensure)</option>
+              <option>CBEST / CSET (California Educator Exams)</option>
+              <option>NCLEX-RN / NCLEX-PN (Nursing)</option>
+              <option>USMLE Step 1 / Step 2 CK</option>
+              <option>FE Exam (Fundamentals of Engineering)</option>
+              <option>CPA Exam</option>
+              <option value="Other / Custom Exam">Other / Custom Exam</option>
+            </optgroup>
+          </select>
+        </div>
+        <div class="form-group" id="customExamWrap" style="display:none;">
+          <label for="customExamInput">Specify Custom Standardized Exam</label>
+          <input type="text" id="customExamInput" placeholder="Type the exam name here...">
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-title"><span class="step-badge">3</span> Session Length</div>
+        <div class="length-grid">
+          <div class="form-group">
+            <label for="sessionHours">Hours</label>
+            <select id="sessionHours" onchange="renderCalendar(); updateSelectedList();">
+              <option value="0">0 hrs</option>
+              <option value="1" selected>1 hr</option>
+              <option value="2">2 hrs</option>
+              <option value="3">3 hrs</option>
+              <option value="4">4 hrs</option>
+              <option value="5">5 hrs</option>
+              <option value="6">6 hrs</option>
+              <option value="7">7 hrs</option>
+              <option value="8">8 hrs</option>
+              <option value="9">9 hrs</option>
+              <option value="10">10 hrs</option>
+              <option value="11">11 hrs</option>
+              <option value="12">12 hrs</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="sessionMinutes">Minutes</label>
+            <select id="sessionMinutes" onchange="renderCalendar(); updateSelectedList();">
+              <option value="0" selected>0 mins</option>
+              <option value="1">1 min</option>
+              <option value="2">2 mins</option>
+              <option value="3">3 mins</option>
+              <option value="4">4 mins</option>
+              <option value="5">5 mins</option>
+              <option value="6">6 mins</option>
+              <option value="7">7 mins</option>
+              <option value="8">8 mins</option>
+              <option value="9">9 mins</option>
+              <option value="10">10 mins</option>
+              <option value="11">11 mins</option>
+              <option value="12">12 mins</option>
+              <option value="13">13 mins</option>
+              <option value="14">14 mins</option>
+              <option value="15">15 mins</option>
+              <option value="16">16 mins</option>
+              <option value="17">17 mins</option>
+              <option value="18">18 mins</option>
+              <option value="19">19 mins</option>
+              <option value="20">20 mins</option>
+              <option value="21">21 mins</option>
+              <option value="22">22 mins</option>
+              <option value="23">23 mins</option>
+              <option value="24">24 mins</option>
+              <option value="25">25 mins</option>
+              <option value="26">26 mins</option>
+              <option value="27">27 mins</option>
+              <option value="28">28 mins</option>
+              <option value="29">29 mins</option>
+              <option value="30">30 mins</option>
+              <option value="31">31 mins</option>
+              <option value="32">32 mins</option>
+              <option value="33">33 mins</option>
+              <option value="34">34 mins</option>
+              <option value="35">35 mins</option>
+              <option value="36">36 mins</option>
+              <option value="37">37 mins</option>
+              <option value="38">38 mins</option>
+              <option value="39">39 mins</option>
+              <option value="40">40 mins</option>
+              <option value="41">41 mins</option>
+              <option value="42">42 mins</option>
+              <option value="43">43 mins</option>
+              <option value="44">44 mins</option>
+              <option value="45">45 mins</option>
+              <option value="46">46 mins</option>
+              <option value="47">47 mins</option>
+              <option value="48">48 mins</option>
+              <option value="49">49 mins</option>
+              <option value="50">50 mins</option>
+              <option value="51">51 mins</option>
+              <option value="52">52 mins</option>
+              <option value="53">53 mins</option>
+              <option value="54">54 mins</option>
+              <option value="55">55 mins</option>
+              <option value="56">56 mins</option>
+              <option value="57">57 mins</option>
+              <option value="58">58 mins</option>
+              <option value="59">59 mins</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-title"><span class="step-badge">4</span> Learning Goals</div>
+        <div class="goals-grid" id="goalsGrid">
+          <span class="goal-chip" onclick="toggleGoal(this)">Homework Help</span>
+          <span class="goal-chip" onclick="toggleGoal(this)">Grade Improvement</span>
+          <span class="goal-chip" onclick="toggleGoal(this)">Test / Exam Prep</span>
+          <span class="goal-chip" onclick="toggleGoal(this)">Catching Up</span>
+          <span class="goal-chip" onclick="toggleGoal(this)">Advanced Enrichment</span>
+          <span class="goal-chip" onclick="toggleGoal(this)">Confidence Building</span>
+          <span class="goal-chip" onclick="toggleGoal(this)">Study Skills</span>
+          <span class="goal-chip" id="otherGoalChip" onclick="toggleOtherGoal(this)">Other (Specify)</span>
+        </div>
+        <div class="custom-goal-wrap" id="customGoalWrap" style="display:none;">
+          <div class="custom-goal-row">
+            <input type="text" id="customGoalInput" placeholder="Enter your custom learning goal..." onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomGoal();}">
+            <button type="button" class="btn btn-primary" onclick="addCustomGoal()">Add</button>
+          </div>
+          <div class="custom-goals-tags" id="customGoalsTags"></div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-title"><span class="step-badge">5</span> Selected Time Slots (<span id="selectedCount">0</span>)</div>
+        <ul class="selected-list" id="selectedList">
+          <li style="background:none;border:none;color:var(--text-muted);padding:0;">Click green Available slots on the calendar to select.</li>
+        </ul>
+      </div>
+
+      <div class="panel-actions">
+        <button class="btn btn-primary" onclick="confirmSchedule()">Confirm Schedule</button>
+        <button class="btn" onclick="copyBookingSummary()">Copy Booking Summary</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Client Booking Details Modal -->
+<div class="modal-backdrop" id="detailsModal" onclick="if(event.target===this)closeDetailsModal()">
+  <div class="modal">
+    <h3>Student Booking Details</h3>
+    <div class="modal-body" id="detailsModalBody"></div>
+    <div class="modal-footer">
+      <button class="btn" id="modalUnconfirmBtn" class="btn admin-only" style="color:#b45309;border-color:#fcd34d;background:#fffbeb;">Unconfirmed (Revert to Available)</button>
+      <button class="btn btn-primary" onclick="closeDetailsModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Teacher PIN Login -->
+<div class="modal-backdrop" id="teacherLoginModal" onclick="if(event.target===this)closeTeacherLogin()">
+  <div class="modal" style="max-width:360px;">
+    <h3>Teacher Login</h3>
+    <div class="modal-body">
+      <label for="teacherPinInput" style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Enter PIN</label>
+      <input id="teacherPinInput" type="password" inputmode="numeric" autocomplete="current-password" aria-label="Teacher PIN" style="width:100%;" onkeydown="if(event.key==='Enter')verifyTeacherPin()">
+      <p id="teacherPinError" style="display:none;color:#b91c1c;font-size:12px;margin-top:8px;">Incorrect PIN. Please try again.</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeTeacherLogin()">Cancel</button>
+      <button class="btn btn-primary" onclick="verifyTeacherPin()">Unlock</button>
+    </div>
+  </div>
+</div>
+
+<!-- Manage Taken Slots Modal -->
+<div class="modal-backdrop" id="manageModal" onclick="if(event.target===this)closeManageModal()">
+  <div class="modal">
+    <h3>Manage Locked / Taken Base Slots (Asia/Manila)</h3>
+    <div class="modal-body" id="manageModalBody"></div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeManageModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<button class="teacher-login" type="button" onclick="openTeacherLogin()">Teacher Login</button>
+
+<script>
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const DEFAULT_TAKEN = [
+  "0-1", "0-8", "0-23", // Sunday: 1 AM, 8 AM, 11 PM
+  "1-1",               // Monday: 1 AM
+  "2-3", "2-5",        // Tuesday: 3 AM, 5 AM
+  "3-7", "3-8", "3-9", // Wednesday: 7 AM, 8 AM, 9 AM
+  "4-8",               // Thursday: 8 AM
+  "5-5", "5-7", "5-8"  // Friday: 5 AM, 7 AM, 8 AM
+];
+
+let baseWeekStart = new Date(Date.UTC(2026, 11, 27, 0, 0, 0));
+let currentTz = "Asia/Manila";
+
+let slotStatuses = {};
+let bookingDetails = {}; // baseKey -> { studentName, gradeLevel, subject, exam, durationMins, goals, bookedTimezone }
+let selectedBaseKeys = new Set();
+let customGoals = [];
+let isTeacherAdmin = false;
+
+function openTeacherLogin() {
+  if (isTeacherAdmin) { setTeacherAdmin(false); return; }
+  document.getElementById("teacherPinInput").value = "";
+  document.getElementById("teacherPinError").style.display = "none";
+  document.getElementById("teacherLoginModal").classList.add("open");
+  setTimeout(() => document.getElementById("teacherPinInput").focus(), 0);
+}
+function closeTeacherLogin() {
+  document.getElementById("teacherLoginModal").classList.remove("open");
+}
+function verifyTeacherPin() {
+  // Client-side PIN gating is a convenience lock, not server-grade security.
+  if (document.getElementById("teacherPinInput").value === "9791") {
+    closeTeacherLogin();
+    setTeacherAdmin(true);
+  } else {
+    document.getElementById("teacherPinError").style.display = "block";
+    document.getElementById("teacherPinInput").value = "";
+    document.getElementById("teacherPinInput").focus();
+  }
+}
+function setTeacherAdmin(enabled) {
+  isTeacherAdmin = !!enabled;
+  document.body.classList.toggle("teacher-admin", isTeacherAdmin);
+  const login = document.querySelector(".teacher-login");
+  login.textContent = isTeacherAdmin ? "Lock Teacher Mode" : "Teacher Login";
+  renderCalendar();
+}
+function persistSchedule(showNotice = false) {
+  const avatarImg = document.querySelector("#teacherAvatar img");
+  const payload = {
+    slotStatuses, bookingDetails,
+    selectedBaseKeys: Array.from(selectedBaseKeys),
+    avatar: avatarImg ? avatarImg.src : null
+  };
+  localStorage.setItem("mj_schedule_v13", JSON.stringify(payload));
+  if (showNotice) alert("Schedule changes saved!");
+}
+
+function initDefaultState() {
+  slotStatuses = {};
+  bookingDetails = {};
+  DEFAULT_TAKEN.forEach(k => slotStatuses[k] = "taken");
+  selectedBaseKeys.clear();
+}
+
+function loadState() {
+  const saved = localStorage.getItem("mj_schedule_v13");
+  if (saved) {
+    try {
+      const parsed = JSON.parse(saved);
+      slotStatuses = parsed.slotStatuses || {};
+      bookingDetails = parsed.bookingDetails || {};
+      selectedBaseKeys = new Set(parsed.selectedBaseKeys || []);
+      if (parsed.avatar) {
+        document.getElementById("teacherAvatar").innerHTML = `<img src="${parsed.avatar}" alt="Teacher">`;
+      }
+      return;
+    } catch (e) {}
+  }
+  initDefaultState();
+}
+
+function saveChanges() {
+  if (!isTeacherAdmin) return;
+  persistSchedule(true);
+}
+
+function resetDefault() {
+  if (!isTeacherAdmin) return;
+  if (!confirm("Reset schedule back to default slots?")) return;
+  localStorage.removeItem("mj_schedule_v13");
+  initDefaultState();
+  renderCalendar();
+  updateSelectedList();
+}
+
+document.getElementById("photoInput").addEventListener("change", function(e) {
+  if (!isTeacherAdmin) return;
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    document.getElementById("teacherAvatar").innerHTML = `<img src="${ev.target.result}" alt="Teacher">`;
+    persistSchedule();
+  };
+  reader.readAsDataURL(file);
+});
+
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function toggleCustomSubject() {
+  const val = document.getElementById("academicSubject").value;
+  document.getElementById("customSubjectWrap").style.display = val === "Other / Custom Subject" ? "block" : "none";
+}
+
+function toggleCustomExam() {
+  const val = document.getElementById("stdExam").value;
+  document.getElementById("customExamWrap").style.display = val === "Other / Custom Exam" ? "block" : "none";
+}
+
+function toggleOtherGoal(el) {
+  el.classList.toggle("active");
+  const wrap = document.getElementById("customGoalWrap");
+  if (el.classList.contains("active")) {
+    wrap.style.display = "block";
+    document.getElementById("customGoalInput").focus();
+  } else {
+    wrap.style.display = "none";
+  }
+}
+
+function addCustomGoal() {
+  const input = document.getElementById("customGoalInput");
+  const val = input.value.trim();
+  if (!val) return;
+  if (!customGoals.includes(val)) {
+    customGoals.push(val);
+    renderCustomGoals();
+  }
+  input.value = "";
+}
+
+function removeCustomGoal(idx) {
+  customGoals.splice(idx, 1);
+  renderCustomGoals();
+}
+
+function renderCustomGoals() {
+  const container = document.getElementById("customGoalsTags");
+  container.innerHTML = customGoals.map((g, i) => `
+    <span class="custom-goal-tag">${escapeHtml(g)} <button type="button" onclick="removeCustomGoal(${i})">&times;</button></span>
+  `).join("");
+}
+
+function getSessionDurationMinutes() {
+  const h = parseInt(document.getElementById("sessionHours").value, 10) || 0;
+  const m = parseInt(document.getElementById("sessionMinutes").value, 10) || 0;
+  const total = h * 60 + m;
+  return total > 0 ? total : 60;
+}
+
+function formatDurationLabel(mins) {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  const parts = [];
+  if (h > 0) parts.push(`${h} hr${h !== 1 ? "s" : ""}`);
+  if (m > 0) parts.push(`${m} min${m !== 1 ? "s" : ""}`);
+  return parts.length > 0 ? parts.join(" ") : "1 hr";
+}
+
+function formatTimeRange(startMinutes, durationMinutes) {
+  const fmt = (mins) => {
+    const wrapped = ((mins % 1440) + 1440) % 1440;
+    const h24 = Math.floor(wrapped / 60);
+    const m = wrapped % 60;
+    const ampm = h24 >= 12 ? "PM" : "AM";
+    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+    return `${h12}:${String(m).padStart(2, "0")} ${ampm}`;
+  };
+  return `${fmt(startMinutes)} – ${fmt(startMinutes + durationMinutes)}`;
+}
+
+function convertManilaSlotToTarget(baseDayIdx, baseHour, tz) {
+  const utcMs = Date.UTC(
+    baseWeekStart.getUTCFullYear(),
+    baseWeekStart.getUTCMonth(),
+    baseWeekStart.getUTCDate() + baseDayIdx,
+    baseHour - 8, 0, 0
+  );
+  const dt = new Date(utcMs);
+
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: tz,
+    weekday: "short",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    hour12: false
+  }).formatToParts(dt);
+
+  const map = {};
+  parts.forEach(p => map[p.type] = p.value);
+  const weekdayMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  const targetDayIdx = weekdayMap[map.weekday];
+  let targetHour = parseInt(map.hour, 10);
+  if (targetHour === 24) targetHour = 0;
+
+  return {
+    dayIdx: targetDayIdx,
+    hour: targetHour,
+    dateLabel: `${map.month} ${map.day}`
+  };
+}
+
+function getTargetHeaderDates(tz) {
+  const headers = [];
+  for (let d = 0; d < 7; d++) {
+    const utcMs = Date.UTC(
+      baseWeekStart.getUTCFullYear(),
+      baseWeekStart.getUTCMonth(),
+      baseWeekStart.getUTCDate() + d,
+      4, 0, 0
+    );
+    const dt = new Date(utcMs);
+    const label = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      month: "short",
+      day: "numeric"
+    }).format(dt);
+    headers.push({ dayName: DAYS[d], dateLabel: label });
+  }
+  return headers;
+}
+
+function updateWeekLabel() {
+  const end = new Date(baseWeekStart.getTime() + 6 * 86400000);
+  const fmt = (d) => d.toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
+  const startStr = baseWeekStart.toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+  document.getElementById("weekLabel").textContent = `${startStr} – ${fmt(end)}`;
+}
+
+function shiftWeek(days) {
+  baseWeekStart = new Date(baseWeekStart.getTime() + days * 86400000);
+  updateWeekLabel();
+  renderCalendar();
+}
+
+function goToday() {
+  baseWeekStart = new Date(Date.UTC(2026, 11, 27, 0, 0, 0));
+  updateWeekLabel();
+  renderCalendar();
+}
+
+function changeTimezone() {
+  const sel = document.getElementById("tzSelect");
+  currentTz = sel.value;
+  const label = sel.options[sel.selectedIndex].text;
+  document.getElementById("tzStatusText").textContent =
+    `Viewing in ${label} — base schedule stored in Asia/Manila (UTC+8)`;
+  renderCalendar();
+  updateSelectedList();
+}
+
+function renderCalendar() {
+  const headerRow = document.getElementById("calendarHeader");
+  const body = document.getElementById("calendarBody");
+  const headers = getTargetHeaderDates(currentTz);
+
+  headerRow.innerHTML = `<th>Time</th>` + headers.map(h =>
+    `<th>${h.dayName}<span class="day-date">${h.dateLabel}</span></th>`
+  ).join("");
+
+  const grid = Array.from({ length: 7 }, () => Array(24).fill(null));
+  for (let bd = 0; bd < 7; bd++) {
+    for (let bh = 0; bh < 24; bh++) {
+      const conv = convertManilaSlotToTarget(bd, bh, currentTz);
+      grid[conv.dayIdx][conv.hour] = `${bd}-${bh}`;
+    }
+  }
+
+  let rowsHtml = "";
+
+  for (let h = 0; h < 24; h++) {
+    const ampm = h >= 12 ? "PM" : "AM";
+    const h12 = h % 12 === 0 ? 12 : h % 12;
+    const rowTimeLabel = `${h12}:00 ${ampm}`;
+
+    rowsHtml += `<tr><td class="time-col">${rowTimeLabel}</td>`;
+    for (let d = 0; d < 7; d++) {
+      const baseKey = grid[d][h];
+      if (!baseKey) {
+        rowsHtml += `<td class="slot-cell"></td>`;
+        continue;
+      }
+
+      const status = slotStatuses[baseKey] || "available";
+      const isSelected = selectedBaseKeys.has(baseKey);
+      const info = bookingDetails[baseKey];
+
+      let cls = "available";
+      let titleText = "Available";
+
+      if (status === "taken") {
+        cls = "taken";
+        titleText = "Taken";
+      } else if (status === "confirmed") {
+        cls = "confirmed";
+        titleText = info && info.studentName
+          ? escapeHtml(info.studentName)
+          : "Confirmed";
+      } else if (isSelected) {
+        cls = "selected";
+        titleText = "Selected";
+      }
+
+      const menuHtml = status === "confirmed" && isTeacherAdmin ? `
+        <button class="slot-menu-btn" title="Client booking options" onclick="toggleDropdown(event, 'dd-${baseKey}')">&#8942;</button>
+        <div class="slot-dropdown" id="dd-${baseKey}" onclick="event.stopPropagation()">
+          <button onclick="openDetailsModal('${baseKey}')">View Client Info</button>
+          <button onclick="unconfirmBooking('${baseKey}')">Unconfirmed</button>
+        </div>
+      ` : "";
+
+      rowsHtml += `
+        <td class="slot-cell">
+          <div class="slot-box ${cls}" title="${titleText}" onclick="handleSlotClick('${baseKey}')">
+            ${menuHtml}
+            <span class="slot-title">${titleText}</span>
+          </div>
+        </td>
+      `;
+    }
+    rowsHtml += `</tr>`;
+  }
+
+  body.innerHTML = rowsHtml;
+}
+
+function toggleDropdown(e, id) {
+  e.stopPropagation();
+  document.querySelectorAll(".slot-dropdown").forEach(el => {
+    if (el.id !== id) el.classList.remove("open");
+  });
+  const target = document.getElementById(id);
+  if (target) target.classList.toggle("open");
+}
+
+document.addEventListener("click", () => {
+  document.querySelectorAll(".slot-dropdown").forEach(el => el.classList.remove("open"));
+});
+
+function openDetailsModal(baseKey) {
+  if (!isTeacherAdmin) return;
+  document.querySelectorAll(".slot-dropdown").forEach(el => el.classList.remove("open"));
+  const info = bookingDetails[baseKey];
+  const [bd, bh] = baseKey.split("-").map(Number);
+  const conv = convertManilaSlotToTarget(bd, bh, currentTz);
+  const durMins = info && info.durationMins ? info.durationMins : 60;
+  const timeRange = formatTimeRange(conv.hour * 60, durMins);
+
+  const body = document.getElementById("detailsModalBody");
+  if (!info) {
+    body.innerHTML = `<p>No client details were recorded for this slot.</p>`;
+  } else {
+    const goalsHtml = (info.goals && info.goals.length > 0)
+      ? info.goals.map(g => `<span class="goal-pill-readonly">${escapeHtml(g)}</span>`).join("")
+      : `<span style="color:var(--text-muted);">None specified</span>`;
+
+    body.innerHTML = `
+      <div class="detail-row">
+        <span class="detail-label">Student Name</span>
+        <span class="detail-value">${escapeHtml(info.studentName)}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-label">Scheduled Slot (${escapeHtml(currentTz)})</span>
+        <span class="detail-value">${DAYS[conv.dayIdx]}, ${conv.dateLabel} • ${timeRange}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-label">Session Length</span>
+        <span class="detail-value">${formatDurationLabel(durMins)}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-label">Grade Level</span>
+        <span class="detail-value">${escapeHtml(info.gradeLevel)}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-label">Academic Subject</span>
+        <span class="detail-value">${escapeHtml(info.subject || "Not specified")}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-label">Standardized Exam</span>
+        <span class="detail-value">${escapeHtml(info.exam || "Not specified")}</span>
+      </div>
+      <div class="detail-row">
+        <span class="detail-label">Learning Goals</span>
+        <div class="detail-value" style="margin-top:4px;">${goalsHtml}</div>
+      </div>
+    `;
+  }
+
+  const unconfirmBtn = document.getElementById("modalUnconfirmBtn");
+  unconfirmBtn.onclick = function() {
+    unconfirmBooking(baseKey);
+    closeDetailsModal();
+  };
+
+  document.getElementById("detailsModal").classList.add("open");
+}
+
+function closeDetailsModal() {
+  document.getElementById("detailsModal").classList.remove("open");
+}
+
+function unconfirmBooking(baseKey) {
+  if (!isTeacherAdmin) return;
+  delete slotStatuses[baseKey];
+  delete bookingDetails[baseKey];
+  selectedBaseKeys.delete(baseKey);
+  renderCalendar();
+  updateSelectedList();
+  persistSchedule();
+}
+
+function handleSlotClick(baseKey) {
+  const status = slotStatuses[baseKey] || "available";
+  if (status !== "available") return;
+
+  const durMins = getSessionDurationMinutes();
+  const hoursCovered = Math.ceil(durMins / 60);
+  const [bd, bh] = baseKey.split("-").map(Number);
+
+  for (let offset = 0; offset < hoursCovered; offset++) {
+    const totalH = bd * 24 + bh + offset;
+    const checkDay = Math.floor(totalH / 24) % 7;
+    const checkHour = totalH % 24;
+    const checkKey = `${checkDay}-${checkHour}`;
+    const st = slotStatuses[checkKey] || "available";
+    if (st !== "available") {
+      alert("Cannot select this slot: the chosen session length overlaps with an unavailable slot.");
+      return;
+    }
+  }
+
+  if (selectedBaseKeys.has(baseKey)) {
+    selectedBaseKeys.delete(baseKey);
+  } else {
+    selectedBaseKeys.add(baseKey);
+  }
+  renderCalendar();
+  updateSelectedList();
+}
+
+function updateSelectedList() {
+  const list = document.getElementById("selectedList");
+  const countSpan = document.getElementById("selectedCount");
+  countSpan.textContent = selectedBaseKeys.size;
+
+  if (selectedBaseKeys.size === 0) {
+    list.innerHTML = `<li style="background:none;border:none;color:var(--text-muted);padding:0;">Click green Available slots on the calendar to select.</li>`;
+    return;
+  }
+
+  const durMins = getSessionDurationMinutes();
+  const items = Array.from(selectedBaseKeys).map(key => {
+    const [bd, bh] = key.split("-").map(Number);
+    const conv = convertManilaSlotToTarget(bd, bh, currentTz);
+    const range = formatTimeRange(conv.hour * 60, durMins);
+    return `
+      <li>
+        <span><strong>${DAYS[conv.dayIdx]} (${conv.dateLabel})</strong> • ${range}</span>
+        <button class="remove-slot" onclick="removeSelected('${key}')">&times;</button>
+      </li>
+    `;
+  });
+  list.innerHTML = items.join("");
+}
+
+function removeSelected(key) {
+  selectedBaseKeys.delete(key);
+  renderCalendar();
+  updateSelectedList();
+}
+
+function toggleGoal(el) {
+  el.classList.toggle("active");
+}
+
+function getAllGoalsList() {
+  const presetGoals = Array.from(document.querySelectorAll("#goalsGrid .goal-chip.active"))
+    .filter(g => g.id !== "otherGoalChip")
+    .map(g => g.textContent);
+  const pendingCustom = document.getElementById("customGoalInput").value.trim();
+  const all = [...presetGoals, ...customGoals];
+  if (pendingCustom && !all.includes(pendingCustom)) {
+    all.push(pendingCustom);
+  }
+  return all;
+}
+
+function getResolvedSubjectAndExam() {
+  let subj = document.getElementById("academicSubject").value || "";
+  if (subj === "Other / Custom Subject") {
+    const customSubj = document.getElementById("customSubjectInput").value.trim();
+    subj = customSubj ? `Other: ${customSubj}` : "Other / Custom Subject";
+  }
+  let exam = document.getElementById("stdExam").value || "";
+  if (exam === "Other / Custom Exam") {
+    const customExam = document.getElementById("customExamInput").value.trim();
+    exam = customExam ? `Other: ${customExam}` : "Other / Custom Exam";
+  }
+  return { subj, exam };
+}
+
+function confirmSchedule() {
+  const name = document.getElementById("studentName").value.trim();
+  const grade = document.getElementById("gradeLevel").value;
+  if (!name || !grade) {
+    alert("Please enter the Student's Name and Grade Level.");
+    return;
+  }
+  if (selectedBaseKeys.size === 0) {
+    alert("Please select at least one Available time slot.");
+    return;
+  }
+
+  const { subj, exam } = getResolvedSubjectAndExam();
+  const durMins = getSessionDurationMinutes();
+  const goalsArr = getAllGoalsList();
+
+  selectedBaseKeys.forEach(key => {
+    slotStatuses[key] = "confirmed";
+    bookingDetails[key] = {
+      studentName: name,
+      gradeLevel: grade,
+      subject: subj,
+      exam: exam,
+      durationMins: durMins,
+      goals: [...goalsArr],
+      bookedTimezone: currentTz
+    };
+  });
+
+  selectedBaseKeys.clear();
+  renderCalendar();
+  updateSelectedList();
+  persistSchedule();
+  alert(`Schedule confirmed for ${name}!`);
+}
+
+function copyBookingSummary() {
+  const name = document.getElementById("studentName").value.trim() || "N/A";
+  const grade = document.getElementById("gradeLevel").value || "N/A";
+  const { subj, exam } = getResolvedSubjectAndExam();
+  const durMins = getSessionDurationMinutes();
+  const goalsArr = getAllGoalsList();
+  const goals = goalsArr.length > 0 ? goalsArr.join(", ") : "None";
+
+  const slots = Array.from(selectedBaseKeys).map(key => {
+    const [bd, bh] = key.split("-").map(Number);
+    const conv = convertManilaSlotToTarget(bd, bh, currentTz);
+    return `- ${DAYS[conv.dayIdx]} (${conv.dateLabel}): ${formatTimeRange(conv.hour * 60, durMins)}`;
+  }).join("\n") || "None selected";
+
+  const text = `Tutoring Booking Summary — Teacher: Mark Juviel\nTimezone: ${currentTz}\nStudent: ${name} (${grade})\nSubject: ${subj || "N/A"}\nExam: ${exam || "N/A"}\nSession Length: ${formatDurationLabel(durMins)}\nGoals: ${goals}\nSelected Slots:\n${slots}`;
+  navigator.clipboard.writeText(text).then(() => alert("Booking summary copied to clipboard!"));
+}
+
+function openManageModal() {
+  if (!isTeacherAdmin) return;
+  const body = document.getElementById("manageModalBody");
+  let html = "";
+  for (let d = 0; d < 7; d++) {
+    html += `<div style="margin-bottom:10px;"><strong>${DAYS[d]}</strong><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">`;
+    for (let h = 0; h < 24; h++) {
+      const k = `${d}-${h}`;
+      const isTaken = slotStatuses[k] === "taken";
+      const ampm = h >= 12 ? "PM" : "AM";
+      const h12 = h % 12 === 0 ? 12 : h % 12;
+      html += `
+        <label style="font-size:11.5px;border:1px solid ${isTaken ? '#fca5a5' : '#cbd5e1'};padding:3px 6px;border-radius:4px;cursor:pointer;background:${isTaken ? '#fef2f2' : '#fff'};color:${isTaken ? '#991b1b' : 'inherit'};">
+          <input type="checkbox" ${isTaken ? "checked" : ""} onchange="toggleTakenBase('${k}', this.checked)"> ${h12}${ampm}
+        </label>
+      `;
+    }
+    html += `</div></div>`;
+  }
+  body.innerHTML = html;
+  document.getElementById("manageModal").classList.add("open");
+}
+
+function closeManageModal() {
+  document.getElementById("manageModal").classList.remove("open");
+}
+
+function toggleTakenBase(key, checked) {
+  if (!isTeacherAdmin) return;
+  if (checked) {
+    slotStatuses[key] = "taken";
+    delete bookingDetails[key];
+    selectedBaseKeys.delete(key);
+  } else {
+    delete slotStatuses[key];
+  }
+  renderCalendar();
+  updateSelectedList();
+  persistSchedule();
+  openManageModal();
+}
+
+function downloadCSV() {
+  if (!isTeacherAdmin) return;
+  let csv = "Day,Time,Status,Student Name,Grade Level,Subject,Exam,Session Length,Learning Goals,Timezone\n";
+  for (let d = 0; d < 7; d++) {
+    for (let h = 0; h < 24; h++) {
+      const k = `${d}-${h}`;
+      const conv = convertManilaSlotToTarget(d, h, currentTz);
+      const st = slotStatuses[k] || "available";
+      const info = bookingDetails[k] || {};
+      const ampm = conv.hour >= 12 ? "PM" : "AM";
+      const h12 = conv.hour % 12 === 0 ? 12 : conv.hour % 12;
+      const lenStr = info.durationMins ? formatDurationLabel(info.durationMins) : "";
+      const esc = (v) => `"${String(v || "").replace(/"/g, '""')}"`;
+      csv += `${DAYS[conv.dayIdx]},${h12}:00 ${ampm},${st},${esc(info.studentName)},${esc(info.gradeLevel)},${esc(info.subject)},${esc(info.exam)},${esc(lenStr)},${esc((info.goals || []).join("; "))},${currentTz}\n`;
+    }
+  }
+  const blob = new Blob([csv], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "Mark_Juviel_Schedule.csv";
+  a.click();
+}
+
+function downloadHTML() {
+  const blob = new Blob([document.documentElement.outerHTML], { type: "text/html" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "Mark_Juviel_Schedule_Printable.html";
+  a.click();
+}
+
+loadState();
+updateWeekLabel();
+renderCalendar();
+updateSelectedList();
+</script>
+</body>
+</html>
